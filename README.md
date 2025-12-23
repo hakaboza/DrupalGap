@@ -35,3 +35,6 @@
 ## Getting Started
 
 > Try the [Hello World](http://docs.drupalgap.org/7/Hello_World) for DrupalGap.
+
+## Risk-Aware MVP
+- See `docs/risk-aware-mvp.md` for a concise plan to deliver a risk-aware, real-time decision MVP with KRIs, data model, rules, and delivery sprints.
