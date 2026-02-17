@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ParameterType {
+  performance
+  stoppage
+
+  @@map("parameter_type")
+}
+
+enum TemplateStatus {
+  active
+  retired
+
+  @@map("template_status")
+}
+
+enum ProjectParameterStatus {
+  active
+  disabled
+
+  @@map("project_parameter_status")
+}
+
+enum SubmissionStatus {
+  draft
+  submitted
+  locked
+
+  @@map("submission_status")
+}
+
+enum PeriodType {
+  weekly
+  monthly
+
+  @@map("period_type")
+}
+
+enum ProcurementItemStatus {
+  active
+  closed
+
+  @@map("procurement_item_status")
+}
+
+enum ProcurementUpdateStatus {
+  on_track
+  at_risk
+  delayed
+  delivered
+
+  @@map("procurement_update_status")
+}
+
+enum ExpeditingStatus {
+  not_started
+  in_progress
+  blocked
+  escalated
+  resolved
+
+  @@map("expediting_status")
+}
+
+model Program {
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  code               String?             @unique
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  programProjects    ProgramProject[]
+  parameterTemplates ParameterTemplate[]
+  periods            Period[]
+
+  @@map("programs")
+}
+
+model Project {
+  id                       Int                          @id @default(autoincrement())
+  name                     String
+  code                     String?                      @unique
+  createdAt                DateTime                     @default(now()) @map("created_at")
+  updatedAt                DateTime                     @updatedAt @map("updated_at")
+  programProjects          ProgramProject[]
+  projectParameters        ProjectParameter[]
+  periodSubmissions        PeriodSubmission[]
+  procurementItems         ProcurementItem[]
+
+  @@map("projects")
+}
+
+model ProgramProject {
+  programId  Int      @map("program_id")
+  projectId  Int      @map("project_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([programId, projectId])
+  @@map("program_projects")
+}
+
+model ParameterTemplate {
+  id               Int            @id @default(autoincrement())
+  programId        Int            @map("program_id")
+  name             String
+  key              String
+  description      String?
+  parameterType    ParameterType  @map("parameter_type")
+  status           TemplateStatus @default(active)
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  program           Program             @relation(fields: [programId], references: [id], onDelete: Cascade)
+  projectParameters ProjectParameter[]
+
+  @@unique([programId, key])
+  @@map("parameter_templates")
+}
+
+model ProjectParameter {
+  id               Int                    @id @default(autoincrement())
+  projectId        Int                    @map("project_id")
+  templateId       Int                    @map("template_id")
+  status           ProjectParameterStatus @default(active)
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+
+  project          Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  template         ParameterTemplate          @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  submissionValues SubmissionParameterValue[]
+
+  @@unique([projectId, templateId])
+  @@map("project_parameters")
+}
+
+model Period {
+  id                Int                @id @default(autoincrement())
+  programId         Int                @map("program_id")
+  name              String
+  periodType        PeriodType         @map("period_type")
+  startDate         DateTime           @map("start_date")
+  endDate           DateTime           @map("end_date")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  program           Program            @relation(fields: [programId], references: [id], onDelete: Cascade)
+  periodSubmissions PeriodSubmission[]
+
+  @@unique([programId, name])
+  @@map("periods")
+}
+
+model PeriodSubmission {
+  id                   Int                           @id @default(autoincrement())
+  projectId            Int                           @map("project_id")
+  periodId             Int                           @map("period_id")
+  status               SubmissionStatus              @default(draft)
+  submittedAt          DateTime?                     @map("submitted_at")
+  lockedAt             DateTime?                     @map("locked_at")
+  createdAt            DateTime                      @default(now()) @map("created_at")
+  updatedAt            DateTime                      @updatedAt @map("updated_at")
+
+  project              Project                       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  period               Period                        @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  submissionValues     SubmissionParameterValue[]
+  procurementUpdates   SubmissionProcurementUpdate[]
+
+  @@unique([projectId, periodId])
+  @@map("period_submissions")
+}
+
+model SubmissionParameterValue {
+  id                 Int       @id @default(autoincrement())
+  submissionId       Int       @map("submission_id")
+  projectParameterId Int       @map("project_parameter_id")
+  plannedValue       Float?    @map("planned_value")
+  actualValue        Float?    @map("actual_value")
+  executedQty        Float?    @map("executed_qty")
+  remainingQty       Float?    @map("remaining_qty")
+  percentComplete    Float?    @map("percent_complete")
+  crewCount          Int?      @map("crew_count")
+  stoppageCount      Int?      @map("stoppage_count")
+  downtimeHoursTotal Float?    @map("downtime_hours_total")
+  isApplicable       Boolean   @default(true) @map("is_applicable")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  submission       PeriodSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  projectParameter ProjectParameter @relation(fields: [projectParameterId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, projectParameterId])
+  @@map("submission_parameter_values")
+}
+
+model ProcurementItem {
+  id                   Int                     @id @default(autoincrement())
+  projectId            Int                     @map("project_id")
+  itemCode             String                  @map("item_code")
+  itemName             String                  @map("item_name")
+  vendorName           String?                 @map("vendor_name")
+  packageName          String?                 @map("package_name")
+  baselineDeliveryDate DateTime?               @map("baseline_delivery_date")
+  needByDate           DateTime?               @map("need_by_date")
+  isCritical           Boolean                 @default(false) @map("is_critical")
+  status               ProcurementItemStatus   @default(active)
+  notes                String?
+  createdAt            DateTime                @default(now()) @map("created_at")
+  updatedAt            DateTime                @updatedAt @map("updated_at")
+
+  project              Project                     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submissionUpdates    SubmissionProcurementUpdate[]
+
+  @@unique([projectId, itemCode])
+  @@map("procurement_items")
+}
+
+model SubmissionProcurementUpdate {
+  id                   Int                     @id @default(autoincrement())
+  submissionId         Int                     @map("submission_id")
+  procurementItemId    Int                     @map("procurement_item_id")
+  forecastDeliveryDate DateTime?               @map("forecast_delivery_date")
+  status               ProcurementUpdateStatus @default(on_track)
+  expeditingStatus     ExpeditingStatus        @default(not_started) @map("expediting_status")
+  openIssuesText       String?                 @map("open_issues_text")
+  keyActionText        String?                 @map("key_action_text")
+  notes                String?
+  createdAt            DateTime                @default(now()) @map("created_at")
+  updatedAt            DateTime                @updatedAt @map("updated_at")
+
+  submission           PeriodSubmission         @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  procurementItem      ProcurementItem          @relation(fields: [procurementItemId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, procurementItemId])
+  @@map("submission_procurement_updates")
+}
